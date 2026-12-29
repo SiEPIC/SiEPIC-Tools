@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing published release tag (required on the default branch)
+        description: Expected release tag (optional; default branch uses latest published release)
         required: false
         type: string
       target:
@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: siepic-publish-${{ inputs.release_tag || github.ref_name }}
+  group: siepic-publish-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
@@ -41,26 +41,34 @@ jobs:
           set -euo pipefail
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             tag="$GITHUB_REF_NAME"
-            if [[ -n "$REQUESTED_TAG" && "$REQUESTED_TAG" != "$tag" ]]; then
-              echo 'Requested tag must match the workflow tag.'; exit 1
-            fi
+            sha="$GITHUB_SHA"
+            release=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName)
+            jq -e --arg tag "$tag" '.isDraft == false and .tagName == $tag' <<< "$release" >/dev/null
           elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]; then
-            tag="$REQUESTED_TAG"
+            # Never use a dispatch input to select executable source code.
+            # On the default branch recover only the latest published release.
+            tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')
+            refs=$(timeout 60s git ls-remote --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "refs/tags/$tag" "refs/tags/$tag^{}")
+            sha=$(awk -v ref="refs/tags/$tag^{}" '$2 == ref {print $1}' <<< "$refs")
+            if [[ -z "$sha" ]]; then
+              sha=$(awk -v ref="refs/tags/$tag" '$2 == ref {print $1}' <<< "$refs")
+            fi
           else
             echo 'Run from a release tag or the default branch.'; exit 1
           fi
-          [[ "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
-            echo 'Specify an existing three-part release tag, e.g. v0.5.33.'; exit 1;
-          }
-          release=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName)
-          jq -e --arg tag "$tag" '.isDraft == false and .tagName == $tag' <<< "$release" >/dev/null
-          # Pin the published tag to its commit, including annotated tags.
-          refs=$(timeout 60s git ls-remote --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "refs/tags/$tag" "refs/tags/$tag^{}")
-          sha=$(awk -v ref="refs/tags/$tag^{}" '$2 == ref {print $1}' <<< "$refs")
-          if [[ -z "$sha" ]]; then
-            sha=$(awk -v ref="refs/tags/$tag" '$2 == ref {print $1}' <<< "$refs")
+          # The optional input is an assertion only, not a checkout selector.
+          if [[ -n "$REQUESTED_TAG" && "$REQUESTED_TAG" != "$tag" ]]; then
+            echo "Requested tag does not match $tag. Use a tag workflow for older releases."; exit 1
           fi
+          [[ "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo 'Expected a published three-part release tag.'; exit 1;
+          }
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo 'Cannot resolve release commit.'; exit 1; }
+          # Only build commits that have been merged into the trusted default branch.
+          comparison=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$DEFAULT_BRANCH" --jq '.status')
+          [[ "$comparison" == ahead || "$comparison" == identical ]] || {
+            echo 'Release commit is not an ancestor of the default branch.'; exit 1;
+          }
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "Publishing $tag ($sha)" >> "$GITHUB_STEP_SUMMARY"
