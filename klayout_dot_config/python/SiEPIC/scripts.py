@@ -2022,7 +2022,11 @@ def delete_extra_topcells(ly, keep_topcell):
     if type(keep_topcell) != pya.Cell:
         raise Exception("SiEPIC.scripts.delete_extra_topcells: keep_topcell argument was not a cell")
     if keep_topcell in ly.top_cells():
-        ly.delete_cells([tcell for tcell in ly.each_top_cell() if tcell != keep_topcell.cell_index()])
+        extra_cells = [tcell for tcell in ly.each_top_cell()
+                       if tcell != keep_topcell.cell_index()]
+        # KLayout cannot resolve the overloaded delete_cells([]) call.
+        if extra_cells:
+            ly.delete_cells(extra_cells)
         if len(ly.top_cells()) > 1:
             #print(ly.top_cells())
             delete_extra_topcells(ly, keep_topcell)

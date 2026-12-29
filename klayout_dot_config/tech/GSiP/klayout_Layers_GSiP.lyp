@@ -15,7 +15,7 @@
   <animation>0</animation>
   <name>Si</name>
   <source>1/0@1</source>
-  <width>2.0</width>
+  <width>2</width>
  </properties>
  <properties>
   <frame-color>#c080ff</frame-color>
@@ -113,7 +113,7 @@
   <valid>true</valid>
   <visible>true</visible>
   <transparent>false</transparent>
-  <width>0.0</width>
+  <width>0</width>
   <marked>false</marked>
   <xfill>false</xfill>
   <animation>0</animation>
@@ -266,7 +266,7 @@
   <valid>true</valid>
   <visible>true</visible>
   <transparent>false</transparent>
-  <width>2.0</width>
+  <width>2</width>
   <marked>false</marked>
   <xfill>false</xfill>
   <animation>0</animation>
@@ -589,7 +589,7 @@
    <valid>true</valid>
    <visible>true</visible>
    <transparent>false</transparent>
-   <width>2.0</width>
+   <width>2</width>
    <marked>false</marked>
    <xfill>false</xfill>
    <animation>0</animation>

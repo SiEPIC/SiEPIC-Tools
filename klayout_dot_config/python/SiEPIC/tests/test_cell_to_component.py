@@ -46,7 +46,11 @@ class TestCellToComponent:
         
         # Create a mock for load_Verification that returns minimal verification info
         # This allows tests to work with both old and new versions of SiEPIC-Tools
-        self.mock_verification = None  # Will use default deviceonly_layers [[1,0]]
+        self.mock_verification = {
+            'verification': {
+                'shapes-inside-components': {'deviceonly-layers': '[[1, 0]]'}
+            }
+        }
     
     def create_test_box_cell(self, name="test_box", width=10000, height=2000):
         """
@@ -151,11 +155,10 @@ class TestCellToComponent:
         cell = self.create_test_box_cell("test_l")
         
         # Apply cell_to_component with only L port
-        cell_to_component(
+        self.call_cell_to_component(
             cell=cell,
             ports=['L'],
-            verbose=False,
-            TECHNOLOGY=self.TECHNOLOGY
+            verbose=False
         )
         
         # Should still have DevRec and PinRec
@@ -167,11 +170,10 @@ class TestCellToComponent:
         cell = self.create_test_box_cell("test_r")
         
         # Apply cell_to_component with only R port
-        cell_to_component(
+        self.call_cell_to_component(
             cell=cell,
             ports=['R'],
-            verbose=False,
-            TECHNOLOGY=self.TECHNOLOGY
+            verbose=False
         )
         
         # Should still have DevRec and PinRec
@@ -183,11 +185,10 @@ class TestCellToComponent:
         cell = self.create_test_box_cell("test_t", width=2000, height=10000)
         
         # Apply cell_to_component with only T port
-        cell_to_component(
+        self.call_cell_to_component(
             cell=cell,
             ports=['T'],
-            verbose=False,
-            TECHNOLOGY=self.TECHNOLOGY
+            verbose=False
         )
         
         # Should still have DevRec and PinRec
@@ -199,11 +200,10 @@ class TestCellToComponent:
         cell = self.create_test_box_cell("test_b", width=2000, height=10000)
         
         # Apply cell_to_component with only B port
-        cell_to_component(
+        self.call_cell_to_component(
             cell=cell,
             ports=['B'],
-            verbose=False,
-            TECHNOLOGY=self.TECHNOLOGY
+            verbose=False
         )
         
         # Should still have DevRec and PinRec
@@ -216,11 +216,10 @@ class TestCellToComponent:
         cell = self.create_test_box_cell("test_lrtb", width=10000, height=10000)
         
         # Apply cell_to_component with all four ports
-        cell_to_component(
+        self.call_cell_to_component(
             cell=cell,
             ports=['L', 'R', 'T', 'B'],
-            verbose=False,
-            TECHNOLOGY=self.TECHNOLOGY
+            verbose=False
         )
         
         # Should have DevRec and PinRec
@@ -233,11 +232,10 @@ class TestCellToComponent:
         cell = self.create_test_box_cell("test_no_ports")
         
         # Apply cell_to_component with no ports
-        cell_to_component(
+        self.call_cell_to_component(
             cell=cell,
             ports=[],
-            verbose=False,
-            TECHNOLOGY=self.TECHNOLOGY
+            verbose=False
         )
         
         # Should have DevRec but no PinRec
@@ -250,11 +248,10 @@ class TestCellToComponent:
         
         # This should not raise an error
         try:
-            cell_to_component(
+            self.call_cell_to_component(
                 cell=cell,
                 ports=['L', 'R'],
-                verbose=True,
-                TECHNOLOGY=self.TECHNOLOGY
+                verbose=True
             )
             assert True
         except Exception as e:
@@ -278,11 +275,10 @@ class TestCellToComponent:
         cell.shapes(self.layer_si).insert(box3)
         
         # Apply cell_to_component with L and R ports
-        cell_to_component(
+        self.call_cell_to_component(
             cell=cell,
             ports=['L', 'R'],
-            verbose=False,
-            TECHNOLOGY=self.TECHNOLOGY
+            verbose=False
         )
         
         # Should have DevRec and PinRec
@@ -295,11 +291,10 @@ class TestCellToComponent:
         
         # Should work with explicit TECHNOLOGY parameter
         try:
-            cell_to_component(
+            self.call_cell_to_component(
                 cell=cell,
                 ports=['L', 'R'],
-                verbose=False,
-                TECHNOLOGY=self.TECHNOLOGY
+                verbose=False
             )
             assert self.count_shapes(cell, self.layer_devrec) > 0
         except Exception as e:
@@ -307,37 +302,25 @@ class TestCellToComponent:
 
 
 class TestCellToComponentEdgeCases:
-    """Test edge cases and error conditions"""
-    
-    def test_empty_cell(self):
-        """Test cell_to_component with empty cell (no shapes)"""
+    """Test edge cases and error conditions."""
+
+    def test_missing_verification(self):
+        """A missing device-layer configuration must report a useful error."""
+        from SiEPIC.utils.components import cell_to_component
+
         layout = pya.Layout()
         layout.dbu = 0.001
-        
-        # Create minimal technology
-        TECHNOLOGY = {
+        technology = {
             'technology_name': 'Test',
             'DevRec': pya.LayerInfo(68, 0),
             'PinRec': pya.LayerInfo(1, 10),
             'Si': pya.LayerInfo(1, 0),
         }
-        layout.TECHNOLOGY = TECHNOLOGY
-        
+        layout.TECHNOLOGY = technology
         cell = layout.create_cell("empty_cell")
-        
-        # This might raise an exception or handle gracefully
-        try:
-            cell_to_component(
-                cell=cell,
-                ports=['L', 'R'],
-                verbose=False,
-                TECHNOLOGY=TECHNOLOGY
-            )
-            # If it succeeds, that's fine
-            assert True
-        except Exception:
-            # If it fails, that's also acceptable for empty cell
-            assert True
+        with patch('SiEPIC.utils.load_Verification', return_value=None):
+            with pytest.raises(Exception, match='Device layers need to be defined'):
+                cell_to_component(cell, ports=['L', 'R'], TECHNOLOGY=technology)
 
 
 if __name__ == "__main__":
