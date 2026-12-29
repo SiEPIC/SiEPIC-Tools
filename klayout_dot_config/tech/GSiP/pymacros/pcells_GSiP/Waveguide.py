@@ -135,8 +135,8 @@ class Waveguide(pya.PCellDeclarationHelper):
     t = Trans(angle, False, pts[0])
     pts_txt = str([ [round(p.to_dtype(dbu).x,3), round(p.to_dtype(dbu).y,3)] for p in pts ]).replace(', ',',')
     text = Text ( \
-      'Spice_param:wg_length=%.6f wg_width=%.3fu points="%s" radius=%s' %\
-        (waveguide_length*dbu, self.width, pts_txt,self.radius ), t, 0.1*wg_width, -1  )
+      'Spice_param:wg_length=%.9f wg_width=%.3fu points="%s" radius=%s' %\
+        (waveguide_length*1e-6, self.width, pts_txt,self.radius ), t, 0.1*wg_width, -1  )
     text.halign=halign
     shape = self.cell.shapes(LayerDevRecN).insert(text)
     t = Trans(angle, False, pt4)
